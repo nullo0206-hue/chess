@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Шахматы онлайн</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: #181a20;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    #checkmateMessage {
+  display: none;
+  margin: 15px 0;
+  padding: 15px;
+  border-radius: 8px;
+  background: #3b3e46;
+  color: #f0d9b5;
+  text-align: center;
+}
+.square.checkmate-king {
+  background: #e45b5b !important;
+  box-shadow: inset 0 0 0 4px #b91c1c;
+}
+#checkmateMessage.show {
+  display: block;
+  animation: mateAppear 0.4s ease;
+}
+
+#checkmateMessage h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+#checkmateMessage p {
+  margin: 0;
+  font-size: 15px;
+}
+
+@keyframes mateAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+button.action:disabled {
+  background: #555;
+  color: #999;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      text-align: center;
+    }
+
+    h1 {
+      color: #f0d9b5;
+      margin-bottom: 10px;
+    }
+
+    .game {
+      display: grid;
+      grid-template-columns: minmax(0, 560px) 220px;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 25px;
+    }
+
+    .board {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  border: 4px solid #40372d;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+    .square {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 0;
+      border: none;
+      cursor: pointer;
+      font-size: clamp(20px, 4.8vw, 45px);
+      font-family: "DejaVu Sans", "Segoe UI Symbol", serif;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .light {
+      background: #f0d9b5;
+    }
+
+    .dark {
+      background: #b58863;
+    }
+
+    .white-piece {
+      color: #fff;
+      text-shadow:
+        1px 1px 2px #222,
+        -1px -1px 2px #222,
+        1px -1px 2px #222,
+        -1px 1px 2px #222;
+    }
+
+    .black-piece {
+      color: #171717;
+      text-shadow: 0 1px 1px #fff;
+    }
+
+    .square.selected {
+      background: #f6f669;
+    }
+
+    .square.last-move {
+      background: #cdd16a;
+    }
+
+    .square:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: -3px;
+    }
+
+    .square.hint::after {
+      content: "";
+      position: absolute;
+      width: 25%;
+      height: 25%;
+      border-radius: 50%;
+      background: rgba(20, 100, 50, 0.5);
+    }
+
+    .square.hint.has-piece::after {
+      width: 90%;
+      height: 90%;
+      background: transparent;
+      border: 5px solid rgba(20, 100, 50, 0.5);
+    }
+
+    .coordinates {
+  position: absolute;
+  font-size: 11px;
+  font-family: Arial, sans-serif;
+  font-weight: bold;
+  color: #40372d;
+  pointer-events: none;
+  z-index: 2;
+}
+
+    .panel {
+      background: #24262e;
+      border-radius: 10px;
+      padding: 18px;
+      text-align: left;
+    }
+
+    .panel h2 {
+      font-size: 20px;
+      margin-top: 0;
+    }
+
+    #status {
+      font-weight: bold;
+      color: #f0d9b5;
+      margin-bottom: 15px;
+    }
+
+    button.action {
+      width: 100%;
+      padding: 12px;
+      margin: 5px 0;
+      border: none;
+      border-radius: 6px;
+      background: #b58863;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button.action:hover {
+      background: #98704e;
+    }
+
+    #history {
+      margin-top: 15px;
+      max-height: 250px;
+      overflow-y: auto;
+      line-height: 1.8;
+      font-size: 14px;
+      color: #ddd;
+    }
+
+    .promotion {
+      display: flex;
+      gap: 5px;
+      margin: 10px 0;
+    }
+
+    .promotion button {
+      flex: 1;
+      font-size: 30px;
+      background: #383b45;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 700px) {
+      body {
+        padding: 10px;
+        align-items: flex-start;
+      }
+
+      .game {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        width: 100%;
+      }
+
+      .board {
+        border-width: 3px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>♟ Шахматы</h1>
+    <p>Сыграй партию с другом на одном устройстве!</p>
+
+    <div class="game">
+      <div>
+        <div class="board" id="board"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Текущая партия</h2>
+
+        <div id="status">Белые ходят</div>
+        <div id="checkmateMessage"></div>
+
+        <div id="promotion"></div>
+
+        <button
+  class="action"
+  id="newGameButton"
+  onclick="newGame()"
+  disabled
+>
+  Новая игра
+</button>
+
+        <button class="action" onclick="undoMove()">
+          Отменить ход
+        </button>
+
+        <button class="action" onclick="flipBoard()">
+          Перевернуть доску
+        </button>
+
+        <h3>История ходов</h3>
+        <div id="history"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Chess } from
+  "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
+    const game = new Chess();
+
+    const board = document.getElementById("board");
+    const status = document.getElementById("status");
+    const history = document.getElementById("history");
+    const promotion = document.getElementById("promotion");
+
+    const pieces = {
+      w: {
+        k: "♔",
+        q: "♕",
+        r: "♖",
+        b: "♗",
+        n: "♘",
+        p: "♙"
+      },
+      b: {
+        k: "♚",
+        q: "♛",
+        r: "♜",
+        b: "♝",
+        n: "♞",
+        p: "♟"
+      }
+    };
+
+    let selected = null;
+    let legalMoves = [];
+    let flipped = false;
+    let lastMove = null;
+
+    function squareName(row, col) {
+      const files = "abcdefgh";
+      const rank = 8 - row;
+
+      return files[col] + rank;
+    }
+
+    function renderBoard() {
+  board.innerHTML = "";
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+
+      const actualRow = flipped ? 7 - row : row;
+      const actualCol = flipped ? 7 - col : col;
+
+      const square = squareName(actualRow, actualCol);
+      const piece = game.get(square);
+
+      const button = document.createElement("button");
+
+      button.className = "square";
+      button.type = "button";
+
+      // Цвет клетки
+      const isLight =
+        (actualRow + actualCol) % 2 === 0;
+
+      button.classList.add(
+        isLight ? "light" : "dark"
+      );
+
+      // Выбранная клетка
+      if (selected === square) {
+        button.classList.add("selected");
+      }
+
+      // Последний ход
+      if (
+        lastMove &&
+        (lastMove.from === square ||
+         lastMove.to === square)
+      ) {
+        button.classList.add("last-move");
+      }
+
+      // Подсветка короля при мате
+      if (
+        game.isCheckmate() &&
+        piece &&
+        piece.type === "k" &&
+        piece.color === game.turn()
+      ) {
+        button.classList.add("checkmate-king");
+      }
+
+      // Возможные ходы
+      const isLegal = legalMoves.some(
+        move => move.to === square
+      );
+
+      if (isLegal) {
+        button.classList.add("hint");
+
+        if (piece) {
+          button.classList.add("has-piece");
+        }
+      }
+
+      // Фигуры
+      if (piece) {
+        button.textContent =
+          pieces[piece.color][piece.type];
+
+        button.classList.add(
+          piece.color === "w"
+            ? "white-piece"
+            : "black-piece"
+        );
+      }
+
+      // Номера рядов слева внизу
+      if (actualCol === 0) {
+        const rank = document.createElement("span");
+
+        rank.className = "coordinates";
+        rank.style.left = "4px";
+        rank.style.bottom = "4px";
+        rank.textContent = 8 - actualRow;
+
+        button.appendChild(rank);
+      }
+
+      // Буквы снизу
+      if (actualRow === 7) {
+        const file = document.createElement("span");
+
+        file.className = "coordinates";
+        file.style.right = "4px";
+        file.style.bottom = "4px";
+        file.textContent = "abcdefgh"[actualCol];
+
+        button.appendChild(file);
+      }
+
+      // Подсказка для доступности
+      button.setAttribute(
+        "aria-label",
+        square + (piece ? " " + piece.type : "")
+      );
+
+      // Обработка нажатия
+      button.onclick = () => handleClick(square);
+
+      // Добавляем клетку на доску
+      board.appendChild(button);
+    }
+  }
+
+  updateStatus();
+  updateHistory();
+}
+    function handleClick(square) {
+      if (game.isGameOver()) return;
+
+      const piece = game.get(square);
+
+      if (selected) {
+        const move = legalMoves.find(
+          m => m.to === square
+        );
+
+        if (move) {
+          if (move.promotion) {
+            showPromotion(move);
+            return;
+          }
+
+          makeMove(selected, square);
+          return;
+        }
+      }
+
+      if (piece && piece.color === game.turn()) {
+        selected = square;
+
+        legalMoves = game.moves({
+          square: square,
+          verbose: true
+        });
+
+        renderBoard();
+      } else {
+        selected = null;
+        legalMoves = [];
+        renderBoard();
+      }
+    }
+
+    function makeMove(from, to, promotionPiece = "q") {
+      try {
+        const move = game.move({
+          from,
+          to,
+          promotion: promotionPiece
+        });
+
+        lastMove = {
+          from: move.from,
+          to: move.to
+        };
+
+        selected = null;
+        legalMoves = [];
+        promotion.innerHTML = "";
+
+        renderBoard();
+      } catch (error) {
+        console.log("Недопустимый ход");
+      }
+    }
+
+    function showPromotion(move) {
+      promotion.innerHTML = "<p>Выбери фигуру:</p>";
+
+      const color = game.turn();
+
+      ["q", "r", "b", "n"].forEach(type => {
+        const button = document.createElement("button");
+
+        button.textContent = pieces[color][type];
+
+        button.onclick = () => {
+          makeMove(move.from, move.to, type);
+        };
+
+        promotion.appendChild(button);
+      });
+
+      promotion.className = "promotion";
+    }
+
+    function updateStatus() {
+  const newGameButton =
+    document.getElementById("newGameButton");
+
+  const checkmateMessage =
+    document.getElementById("checkmateMessage");
+
+  const isMate = game.isCheckmate();
+
+  // Новая игра доступна только после мата
+  newGameButton.disabled = !isMate;
+
+  // Скрываем сообщение о мате
+  checkmateMessage.classList.remove("show");
+  checkmateMessage.innerHTML = "";
+
+  if (isMate) {
+    const winner =
+      game.turn() === "w" ? "Чёрные" : "Белые";
+
+    status.textContent = "Мат!";
+
+    checkmateMessage.innerHTML = `
+      <h2>♛ Мат!</h2>
+      <p>${winner} победили!</p>
+    `;
+
+    checkmateMessage.classList.add("show");
+
+  } else if (game.isStalemate()) {
+    status.textContent = "Ничья — пат!";
+
+  } else if (game.isDraw()) {
+    status.textContent = "Ничья!";
+
+  } else if (game.isCheck()) {
+    status.textContent =
+      (game.turn() === "w" ? "Белые" : "Чёрные") +
+      " под шахом!";
+
+  } else {
+    status.textContent =
+      (game.turn() === "w" ? "Белые" : "Чёрные") +
+      " ходят";
+  }
+}
+
+    function updateHistory() {
+      const moves = game.history();
+
+      if (moves.length === 0) {
+        history.textContent = "Пока нет ходов";
+        return;
+      }
+
+      let text = "";
+
+      for (let i = 0; i < moves.length; i++) {
+        if (i % 2 === 0) {
+          text += (Math.floor(i / 2) + 1) + ". ";
+        }
+
+        text += moves[i] + " ";
+      }
+
+      history.textContent = text;
+    }
+
+    window.newGame = function () {
+      game.reset();
+
+      selected = null;
+      legalMoves = [];
+      lastMove = null;
+      promotion.innerHTML = "";
+
+      renderBoard();
+    };
+
+    window.undoMove = function () {
+      const move = game.undo();
+
+      if (!move) return;
+
+      lastMove = null;
+      selected = null;
+      legalMoves = [];
+      promotion.innerHTML = "";
+
+      renderBoard();
+    };
+
+    window.flipBoard = function () {
+      flipped = !flipped;
+      renderBoard();
+    };
+
+    renderBoard();
+  </script>
+</body>
+</html>
